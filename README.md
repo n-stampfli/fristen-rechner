@@ -13,7 +13,7 @@ Calculates legal deadlines under Swiss law and shows every step with the provisi
 - Copy the whole calculation as text.
 
 ## Install and start
-You need Linux (or another Unix) and [Rust](https://rustup.rs/) 1.97 or newer.
+You need Linux (or another Unix), git, [Rust](https://rustup.rs/) 1.97 or newer and a C linker (Debian/Ubuntu packages: `git`, `build-essential`).
 
 ```sh
 git clone https://github.com/n-stampfli/fristen-rechner
@@ -35,7 +35,7 @@ cargo test
 ```
 Offline: calculation cases worked out by hand, holiday lists and the HTTP server.
 
-An extra HTTP and page check in Python needs Python 3 with `httpx`:
+An extra HTTP and page check in Python needs Python 3 with `httpx` (Debian/Ubuntu package: `python3-httpx`):
 ```sh
 cargo build --release && python3 -m unittest tests/test_api.py
 ```
