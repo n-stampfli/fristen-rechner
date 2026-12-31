@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fristen-Rechner</title>
+<link rel="preload" href="/design/fonts/NotoSans-Regular.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/design/fonts/Sora-SemiBold.otf" as="font" type="font/otf" crossorigin>
+<link rel="stylesheet" href="/design/tokens.css">
+<style>
+  /* Kontext «tools»: Formular + Lesespalte, Haarlinien statt Karten, eine grosse Sache pro Ansicht */
+  html, body { margin: 0; }
+  body { min-height: 100vh; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.55; }
+  [hidden] { display: none !important; }
+  h1, h2, h3, p { margin: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 0 var(--gutter); }
+  .hint { font-size: var(--t-small); line-height: 18px; color: var(--text-2); }
+
+  .topbar { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); border-bottom: 1px solid var(--line); }
+  @supports (backdrop-filter: blur(1px)) { .topbar { backdrop-filter: blur(12px); } }
+  .topbar__in { display: flex; align-items: center; gap: var(--s-4); min-height: 56px; }
+  .brand { font: 600 15px/1 var(--font-display); letter-spacing: var(--track-title); }
+  .topbar .hint { margin-left: auto; }
+
+  .intro { padding: var(--s-12) 0 var(--s-6); display: grid; gap: var(--s-3); }
+  .display { font: 600 var(--t-display)/1.05 var(--font-display); letter-spacing: var(--track-display); }
+  .lede { max-width: 60ch; font-size: var(--t-body); color: var(--text-2); text-wrap: pretty; }
+
+  .layout { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: var(--s-8); align-items: start; border-top: 1px solid var(--line); padding-top: var(--s-6); }
+  .layout > * { min-width: 0; }
+  @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) {
+    .topbar .hint { display: none; }
+    .period { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .period .btn { grid-column: 1 / -1; justify-self: start; }
+    ul.notes li { grid-template-columns: minmax(0, 1fr); gap: var(--s-1); }
+  }
+
+  /* Formular */
+  form { display: grid; gap: var(--s-4); }
+  .f { display: grid; gap: 6px; }
+  .f > label, .f > .lbl { font-size: var(--t-small); color: var(--text-2); }
+  .ctl { min-height: 44px; box-sizing: border-box; width: 100%; min-width: 0; font-size: 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-control); padding: 0 var(--s-3); }
+  .ctl:focus-visible, .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  select.ctl { appearance: none; -webkit-appearance: none; padding-right: 36px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239ba1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center; background-size: 14px; }
+  select.ctl option { background-color: var(--surface-2); color: var(--text); }
+  input[type=date].ctl { color-scheme: dark; }
+  :root[data-theme=light] input[type=date].ctl { color-scheme: light; }
+  input[type=checkbox] { accent-color: var(--loud); width: 16px; height: 16px; margin: 0; }
+  .check { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 32px; cursor: pointer; color: var(--text-2); font-size: var(--t-small); }
+  .months { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 var(--s-3); }
+  .periods { display: grid; gap: var(--s-2); }
+  .period { display: grid; grid-template-columns: 1fr 1fr auto; gap: var(--s-2); align-items: center; }
+  .sub { font-size: 12px; color: var(--text-3); }
+  .group { display: grid; gap: var(--s-4); padding-top: var(--s-4); border-top: 1px solid var(--line-soft); }
+  .group__title { font: 600 14px/1.2 var(--font-display); }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-4);
+    border: 0; border-radius: var(--r-control); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line);
+    font-weight: 700; font-size: 14px; cursor: pointer; white-space: nowrap; transition: background-color var(--d-ui) var(--ease); }
+  .btn:hover { background: var(--surface-3); }
+  .btn--primary { background: var(--loud); color: var(--loud-ink); box-shadow: none; }
+  .btn--primary:hover { background: color-mix(in srgb, var(--loud) 88%, var(--text)); }
+  .btn--quiet { background: transparent; box-shadow: none; color: var(--text-2); font-weight: 400; padding: 0 var(--s-2); min-height: 36px; }
+  .btn--quiet:hover { background: var(--surface-2); color: var(--text); }
+
+  /* Ergebnis */
+  .result { display: grid; gap: var(--s-6); min-width: 0; }
+  .empty { color: var(--text-2); padding: var(--s-6) 0; }
+  .verdict { display: grid; gap: var(--s-2); }
+  .verdict__label { font-size: var(--t-small); color: var(--text-2); }
+  .verdict__date { font: 600 var(--t-display)/1 var(--font-display); letter-spacing: var(--track-display); font-variant-numeric: tabular-nums; }
+  .verdict__title { font-size: var(--t-body); color: var(--text-2); }
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); padding-bottom: var(--s-2); border-bottom: 1px solid var(--line); }
+  .head b { font: 600 15px/1.2 var(--font-display); }
+  .head span { font-size: var(--t-small); color: var(--text-2); }
+  ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  ol.steps li { counter-increment: s; display: grid; grid-template-columns: 28px 112px minmax(0, 1fr); gap: var(--s-3); padding: var(--s-3) 0; border-bottom: 1px solid var(--line-soft); }
+  ol.steps li::before { content: counter(s); color: var(--text-3); font-variant-numeric: tabular-nums; font-size: var(--t-small); padding-top: 1px; }
+  .steps__date { font-variant-numeric: tabular-nums; color: var(--text-2); font-size: var(--t-small); padding-top: 1px; white-space: nowrap; }
+  .steps__text { overflow-wrap: anywhere; }
+  .steps__law { display: block; margin-top: 2px; font-family: var(--font-mono); font-size: 12px; color: var(--text-2); }
+  @media (max-width: 560px) { ol.steps li { grid-template-columns: 22px minmax(0, 1fr); } .steps__date { grid-column: 2; } .steps__text { grid-column: 2; } }
+
+  ul.notes { list-style: none; margin: 0; padding: 0; }
+  ul.notes li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-3); padding: var(--s-3) 0; border-bottom: 1px solid var(--line-soft); }
+  .tag { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-small); line-height: 20px; color: var(--text-2); white-space: nowrap; min-width: 72px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); flex: none; }
+  .dot.yellow { background: var(--warn); } .dot.red { background: var(--danger); } .dot.green { background: var(--ok); }
+
+  .export { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
+  .notice { font-size: 14px; display: flex; gap: var(--s-2); align-items: baseline; }
+  .notice::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); flex: none; transform: translateY(-1px); }
+
+  footer { margin: var(--s-16) auto var(--s-8); }
+  .foot { padding-top: var(--s-4); border-top: 1px solid var(--line-soft); font-size: 12px; color: var(--text-2); display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-6); justify-content: space-between; }
+</style>
+</head>
+<body>
+<header class="topbar"><div class="wrap topbar__in">
+  <span class="brand">Fristen-Rechner</span>
+  <span class="hint">Schweizer Recht · feste Regeln, keine KI</span>
+</div></header>
+
+<main class="wrap">
+  <section class="intro">
+    <h1 class="display">Wann endet die Frist?</h1>
+    <p class="lede">Fristart wählen, Daten eingeben, berechnen. Das Ergebnis zeigt jeden Rechenschritt mit Rechtsgrundlage. Wo die Rechtslage nicht eindeutig ist, steht ein gelber Hinweis statt einer Vermutung.</p>
+  </section>
+
+  <div class="layout">
+    <form id="form" novalidate>
+      <div class="f">
+        <label for="art">Fristart</label>
+        <select id="art" class="ctl">
+          <option value="allgemein">Allgemeine Frist (OR 77, 78)</option>
+          <option value="miete">Kündigung Wohnung (OR 266a, 266c)</option>
+          <option value="arbeit">Kündigung Arbeitsvertrag (OR 335b, 335c, 336c)</option>
+          <option value="verjaehrung">Verjährung (OR 127, 128, 60)</option>
+          <optgroup label="Verfahrensfristen nach Prozessrecht">
+            <option value="gericht">Zivilprozess: Gerichtsfrist mit Gerichtsferien (ZPO 142–146)</option>
+            <option value="rechtsmittel">Zivilprozess: Berufung, Beschwerde (ZPO 311, 314, 321)</option>
+            <option value="betreibung">Betreibung mit Betreibungsferien (SchKG 56, 63)</option>
+            <option value="rechtsvorschlag">Betreibung: Rechtsvorschlag (SchKG 74)</option>
+            <option value="bgg">Bundesgericht mit Stillstand (BGG 44–46, 100)</option>
+            <option value="stpo">Strafverfahren ohne Gerichtsferien (StPO 85, 89–90)</option>
+          </optgroup>
+          <option value="maengelruege">Mängelrüge Kauf (OR 201)</option>
+          <option value="gewaehrleistung">Verjährung Gewährleistung Kauf (OR 210)</option>
+        </select>
+      </div>
+      <div id="fields" class="group" style="border-top:0;padding-top:0"></div>
+      <div><button class="btn btn--primary" type="submit" id="go">Berechnen</button></div>
+    </form>
+
+    <section class="result" id="result" aria-live="polite">
+      <p class="empty">Noch keine Berechnung.</p>
+    </section>
+  </div>
+</main>
+
+<footer class="wrap"><div class="foot">
+  <span>Keine Rechtsberatung – Prototyp</span>
+  <span id="stand"></span>
+</div></footer>
+
+<script>
+const MONATE = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+const WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+let KANTONE = { "": "Kein Kanton (nur Bundesfeiertag)", "LU": "Luzern" };
+let KINFO = {};
+const STATUS = { "geprüft": "green", "teilweise ungeprüft": "yellow", "ungeprüft": "yellow" };
+const kantonLabel = zpo => Object.fromEntries(Object.entries(KANTONE).map(([k, n]) => {
+  const st = KINFO[k] && (zpo ? KINFO[k].zpo_status : KINFO[k].status);
+  return [k, st && st !== "geprüft" ? `${n} · ${st}` : n];
+}));
+
+// Ort: Kanton mit Status und Quelle; zpo = Fristart rechnet mit der Feiertagsliste für ZPO-Fristen
+const ortFelder = (zpo, when) => [
+  { k: "kanton", t: "select", l: "Kanton (Feiertage am massgebenden Ort)", o: () => kantonLabel(zpo), d: "", when },
+  { k: "_kinfo", t: "kinfo", zpo, local: true, when },
+  { k: "josefstag", t: "check", l: "Josefstag (19.3.) ist in der Gemeinde Ruhetag", when: v => v.kanton === "LU" && !zpo && (!when || when(v)) },
+];
+const ORT = ortFelder(false), ORT_ZPO = ortFelder(true);
+
+// Formular pro Fristart: k = JSON-Schlüssel, t = Typ, l = Beschriftung, d = Vorgabe, when = nur anzeigen, wenn …
+const FORMS = {
+  allgemein: [
+    { k: "start", t: "date", l: "Ereignis (z. B. Vertragsschluss, Mitteilung)" },
+    { k: "anzahl", t: "number", l: "Frist", d: 30, min: 0 },
+    { k: "einheit", t: "select", l: "Einheit", o: { tage: "Tage", wochen: "Wochen", monate: "Monate", jahre: "Jahre" }, d: "tage" },
+    { k: "halber_monat", t: "check", l: "plus einen halben Monat (15 Tage)", when: v => v.einheit === "monate" },
+    { k: "gesetzlich", t: "check", l: "Gesetzliche Frist des Bundesrechts (Samstag gilt als Feiertag)" },
+    ...ORT,
+  ],
+  miete: [
+    { k: "partei", t: "select", l: "Wer kündigt?", o: { mieter: "Mieter", vermieter: "Vermieter" }, d: "mieter" },
+    { k: "zugang", t: "date", l: "Kündigung zugegangen am" },
+    { k: "frist_monate", t: "number", l: "Kündigungsfrist in Monaten (Gesetz: 3)", d: 3, min: 3 },
+    { k: "_orts", t: "select", l: "Ortsübliche Kündigungstermine", o: { ja: "Ja, Termine wählen", nein: "Kein Ortsgebrauch (Mietbeginn angeben)" }, d: "ja", local: true },
+    { k: "termine", t: "months", l: "Termine (jeweils Monatsende)", when: v => v._orts === "ja", d: [3, 6, 9] },
+    { k: "mietbeginn", t: "date", l: "Mietbeginn", when: v => v._orts === "nein" },
+  ],
+  arbeit: [
+    { k: "partei", t: "select", l: "Wer kündigt?", o: { arbeitgeber: "Arbeitgeber", arbeitnehmer: "Arbeitnehmer" }, d: "arbeitgeber" },
+    { k: "beginn", t: "date", l: "Beginn des Arbeitsverhältnisses" },
+    { k: "zugang", t: "date", l: "Kündigung zugegangen am" },
+    { k: "probezeit_monate", t: "number", l: "Probezeit in Monaten (Gesetz: 1, höchstens 3, 0 = keine)", d: 1, min: 0, max: 3 },
+    { k: "probezeit_verlaengerung_tage", t: "number", l: "Probezeit verlängert um Tage (Krankheit, Unfall)", d: 0, min: 0 },
+    { k: "frist_probezeit_tage", t: "number", l: "Kündigungsfrist in der Probezeit (Tage, Gesetz: 7)", d: 7, min: 0 },
+    { k: "frist_monate", t: "number", l: "Vereinbarte Kündigungsfrist in Monaten (leer = Gesetz)", d: "", min: 1, optional: true },
+    { k: "endtermin_monatsende", t: "check", l: "Kündigung auf Monatsende (Gesetz)", d: true },
+    { k: "_sperr", t: "title", l: "Sperrfristen (nur bei Kündigung durch den Arbeitgeber)", when: v => v.partei === "arbeitgeber" },
+    { k: "krankheit", t: "periods", l: "Arbeitsunfähigkeit wegen Krankheit oder Unfall", when: v => v.partei === "arbeitgeber", openEnd: true },
+    { k: "militaer", t: "periods", l: "Militär-, Schutz- oder Zivildienst", when: v => v.partei === "arbeitgeber" },
+    { k: "schwangerschaft", t: "period1", l: "Schwangerschaft: Beginn und Niederkunft (leer = noch offen)", when: v => v.partei === "arbeitgeber" },
+  ],
+  verjaehrung: [
+    { k: "typ", t: "select", l: "Forderung", d: "vertrag_10", o: {
+      vertrag_10: "Vertrag, allgemein: 10 Jahre (OR 127)", vertrag_5: "5 Jahre (OR 128)",
+      delikt: "Unerlaubte Handlung (OR 60 Abs. 1)", delikt_person: "Tötung oder Körperverletzung (OR 60 Abs. 1bis)" } },
+    { k: "or128_ziffer", t: "select", l: "OR 128", d: "1", when: v => v.typ === "vertrag_5", num: true, o: {
+      1: "Ziff. 1: Miet-, Pacht-, Kapitalzinse, periodische Leistungen", 2: "Ziff. 2: Lebensmittel, Beköstigung, Wirtsschulden",
+      3: "Ziff. 3: Handwerk, Kleinverkauf, Arzt, Anwalt, Arbeitsverhältnis" } },
+    { k: "faelligkeit", t: "date", l: "Fälligkeit der Forderung", when: v => v.typ.startsWith("vertrag") },
+    { k: "kenntnis", t: "date", l: "Kenntnis von Schaden und Ersatzpflichtigem", when: v => v.typ.startsWith("delikt") },
+    { k: "verhalten", t: "date", l: "Schädigendes Verhalten erfolgte bzw. hörte auf am", when: v => v.typ.startsWith("delikt") },
+    ...ORT,
+  ],
+  gericht: [
+    { k: "zustellart", t: "select", l: "Zustellung", d: "eingeschrieben", o: {
+      eingeschrieben: "Eingeschrieben bzw. gegen Empfangsbestätigung entgegengenommen", gewoehnlich: "Gewöhnliche Post",
+      fiktion: "Eingeschrieben, nicht abgeholt (Zustellfiktion)" } },
+    { k: "zustellung", t: "date", l: "Datum der Zustellung", lf: v => v.zustellart === "fiktion" ? "Datum des erfolglosen Zustellversuchs" : "Datum der Zustellung" },
+    { k: "anzahl", t: "number", l: "Frist", d: 30, min: 1 },
+    { k: "einheit", t: "select", l: "Einheit", o: { tage: "Tage", monate: "Monate" }, d: "tage" },
+    { k: "verfahren", t: "select", l: "Verfahren", d: "ordentlich", o: {
+      ordentlich: "Ordentlich / vereinfacht (mit Gerichtsferien)", summarisch: "Summarisch (ohne Gerichtsferien)", schlichtung: "Schlichtung (ohne Gerichtsferien)" } },
+    ...ORT_ZPO,
+  ],
+  betreibung: [
+    { k: "vorlage", t: "select", l: "Frist", d: "rechtsvorschlag", o: {
+      rechtsvorschlag: "Rechtsvorschlag, 10 Tage (SchKG 74)", beschwerde: "Beschwerde an Aufsichtsbehörde, 10 Tage (SchKG 17)", frei: "Andere Frist in Tagen" } },
+    { k: "zustellung", t: "date", l: "Zustellung bzw. Kenntnis am" },
+    { k: "anzahl", t: "number", l: "Frist in Tagen", d: 20, min: 1, when: v => v.vorlage === "frei" },
+    { k: "wechsel", t: "check", l: "Wechselbetreibung (keine Betreibungsferien)" },
+    ...ORT_ZPO,
+  ],
+  rechtsmittel: [
+    { k: "fall", t: "select", l: "Rechtsmittel", d: "berufung", o: {
+      berufung: "Berufung, 30 Tage (ZPO 311)", berufung_summarisch: "Berufung im summarischen Verfahren, 10 Tage (ZPO 314 Abs. 1)",
+      berufung_familie: "Berufung, familienrechtliches summarisches Verfahren, 30 Tage (ZPO 314 Abs. 2)",
+      beschwerde: "Beschwerde gegen Endentscheid, 30 Tage (ZPO 321 Abs. 1)",
+      beschwerde_summarisch: "Beschwerde im summarischen Verfahren, 10 Tage (ZPO 321 Abs. 2)",
+      beschwerde_prozessleitend: "Beschwerde gegen prozessleitende Verfügung, 10 Tage (ZPO 321 Abs. 2)" } },
+    { k: "zustellart", t: "select", l: "Zustellung des begründeten Entscheids", d: "eingeschrieben", o: {
+      eingeschrieben: "Eingeschrieben bzw. gegen Empfangsbestätigung entgegengenommen", gewoehnlich: "Gewöhnliche Post",
+      fiktion: "Eingeschrieben, nicht abgeholt (Zustellfiktion)" } },
+    { k: "zustellung", t: "date", l: "Datum der Zustellung", lf: v => v.zustellart === "fiktion" ? "Datum des erfolglosen Zustellversuchs" : "Datum der Zustellung" },
+    ...ORT_ZPO,
+  ],
+  rechtsvorschlag: [
+    { k: "zustellung", t: "date", l: "Zahlungsbefehl zugestellt am" },
+    { k: "wechsel", t: "check", l: "Wechselbetreibung (5 Tage, SchKG 179)" },
+    ...ORT_ZPO,
+  ],
+  bgg: [
+    { k: "vorlage", t: "select", l: "Frist", d: "beschwerde", o: {
+      beschwerde: "Beschwerde gegen Entscheid, 30 Tage (BGG 100 Abs. 1)",
+      schkg: "Aufsichtsbehörde SchKG, 10 Tage (BGG 100 Abs. 2 lit. a)",
+      rechtshilfe: "Internationale Rechts-/Amtshilfe, 10 Tage, ohne Stillstand (BGG 100 Abs. 2 lit. b, 46 Abs. 2 lit. d)",
+      kindesrueckgabe: "Rückgabe eines Kindes, 10 Tage (BGG 100 Abs. 2 lit. c)",
+      wechsel: "Wechselbetreibung, 5 Tage, ohne Stillstand (BGG 100 Abs. 3 lit. a, 46 Abs. 2 lit. b)",
+      abstimmung: "Eidgenössische Abstimmungen, 5 Tage, ohne Stillstand (BGG 100 Abs. 3 lit. b, 46 Abs. 2 lit. c)",
+      nationalrat: "Nationalratswahlen, 3 Tage, ohne Stillstand (BGG 100 Abs. 4, 46 Abs. 2 lit. c)",
+      frei: "Andere Frist in Tagen" } },
+    { k: "anzahl", t: "number", l: "Frist in Tagen", d: 30, min: 1, when: v => v.vorlage === "frei" },
+    { k: "zustellart", t: "select", l: "Zustellung", d: "eingeschrieben", o: {
+      eingeschrieben: "Mitteilung entgegengenommen bzw. Ereignis eingetreten", fiktion: "Gegen Unterschrift, nicht abgeholt (BGG 44 Abs. 2)" } },
+    { k: "zustellung", t: "date", l: "Datum der Mitteilung", lf: v => v.zustellart === "fiktion" ? "Datum des ersten erfolglosen Zustellversuchs" : "Datum der Mitteilung bzw. des Ereignisses" },
+    { k: "ausnahme", t: "select", l: "Verfahren ohne Stillstand (BGG 46 Abs. 2)", d: "", o: {
+      "": "Keine Ausnahme: Stillstand gilt (BGG 46 Abs. 1)", a: "lit. a: aufschiebende Wirkung, vorsorgliche Massnahmen",
+      b: "lit. b: Wechselbetreibung", c: "lit. c: Stimmrechtssachen", d: "lit. d: internationale Rechts- und Amtshilfe",
+      e: "lit. e: öffentliche Beschaffungen" } },
+    ...ortFelder(true).map(f => f.k === "kanton" ? { ...f, l: "Wohnsitz- bzw. Sitzkanton der Partei oder Vertretung (BGG 45 Abs. 2)" } : f),
+  ],
+  stpo: [
+    { k: "vorlage", t: "select", l: "Frist", d: "beschwerde", o: {
+      beschwerde: "Beschwerde, 10 Tage (StPO 396 Abs. 1)", einsprache: "Einsprache gegen Strafbefehl, 10 Tage (StPO 354 Abs. 1)",
+      berufung_anmeldung: "Anmeldung der Berufung, 10 Tage (StPO 399 Abs. 1)",
+      berufungserklaerung: "Berufungserklärung, 20 Tage (StPO 399 Abs. 3)",
+      wiederherstellung: "Wiederherstellung, 30 Tage nach Wegfall des Säumnisgrundes (StPO 94 Abs. 2)",
+      frei: "Andere Frist in Tagen" } },
+    { k: "anzahl", t: "number", l: "Frist in Tagen", d: 10, min: 1, when: v => v.vorlage === "frei" },
+    { k: "zustellart", t: "select", l: "Zustellung", d: "eingeschrieben", o: {
+      eingeschrieben: "Entgegengenommen bzw. Ereignis eingetreten (StPO 85 Abs. 3)",
+      fiktion: "Eingeschrieben, nicht abgeholt (StPO 85 Abs. 4 lit. a)",
+      verweigert: "Persönliche Zustellung, Annahme verweigert (StPO 85 Abs. 4 lit. b)",
+      amtsblatt: "Veröffentlichung im Amtsblatt (StPO 88 Abs. 2)" } },
+    { k: "zustellung", t: "date", l: "Datum", lf: v => ({ fiktion: "Datum des erfolglosen Zustellungsversuchs", verweigert: "Datum der Weigerung",
+      amtsblatt: "Datum der Veröffentlichung" })[v.zustellart] || "Datum der Zustellung bzw. des Ereignisses" },
+    ...ortFelder(true).map(f => f.k === "kanton" ? { ...f, l: "Wohnsitz- bzw. Sitzkanton der Partei oder des Rechtsbeistands (StPO 90 Abs. 2)" } : f),
+  ],
+  maengelruege: [
+    { k: "ablieferung", t: "date", l: "Kaufsache empfangen am" },
+    { k: "verdeckt", t: "check", l: "Mangel war bei der üblichen Prüfung nicht erkennbar (später entdeckt)" },
+    { k: "integriert", t: "check", l: "Sache wurde in ein Bauwerk eingebaut und verursacht dessen Mangel (OR 201 Abs. 4)" },
+    { k: "entdeckung", t: "date", l: "Mangel entdeckt bzw. festgestellt am", when: v => v.verdeckt || v.integriert },
+    ...ortFelder(false, v => v.integriert),
+  ],
+  gewaehrleistung: [
+    { k: "typ", t: "select", l: "Kaufsache", d: "kauf", o: {
+      kauf: "Bewegliche Sache: 2 Jahre (OR 210 Abs. 1)", integriert: "In ein Bauwerk eingebaut: 5 Jahre (OR 210 Abs. 2)",
+      kulturgut: "Kulturgut: 1 Jahr ab Entdeckung, höchstens 30 Jahre (OR 210 Abs. 3)" } },
+    { k: "ablieferung", t: "date", l: "Ablieferung an den Käufer", when: v => v.typ !== "kulturgut" },
+    { k: "vereinbart_monate", t: "number", l: "Vereinbarte Frist in Monaten (leer = Gesetz)", d: "", min: 1, optional: true, when: v => v.typ !== "kulturgut" },
+    { k: "konsument", t: "check", l: "Konsumentenkauf (persönlicher Gebrauch, Verkäufer beruflich)", when: v => v.typ !== "kulturgut" },
+    { k: "gebraucht", t: "check", l: "Gebrauchte Sache", when: v => v.typ !== "kulturgut" },
+    { k: "entdeckung", t: "date", l: "Mangel entdeckt am", when: v => v.typ === "kulturgut" },
+    { k: "vertragsabschluss", t: "date", l: "Vertragsabschluss", when: v => v.typ === "kulturgut" },
+    ...ORT,
+  ],
+};
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = iso => { if (!iso) return "–"; const d = new Date(iso + "T00:00:00"); return `${WT[d.getDay()]} ${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`; };
+
+const state = {}; // Werte pro Fristart, bleiben beim Wechseln erhalten
+
+function values(art) {
+  if (!state[art]) {
+    state[art] = {};
+    for (const f of FORMS[art]) {
+      if (f.t === "periods") state[art][f.k] = [];
+      else if (f.t === "period1") state[art][f.k] = { von: "", bis: "" };
+      else if (f.t === "title" || f.t === "kinfo") continue;
+      else state[art][f.k] = f.d ?? (f.t === "check" ? false : "");
+    }
+  }
+  return state[art];
+}
+
+function render() {
+  const art = $("#art").value, v = values(art), box = $("#fields");
+  box.innerHTML = "";
+  for (const f of FORMS[art]) {
+    if (f.when && !f.when(v)) continue;
+    const id = "f_" + f.k, label = esc(f.lf ? f.lf(v) : f.l);
+    const w = document.createElement("div");
+    w.className = "f";
+    if (f.t === "title") { w.innerHTML = `<p class="group__title">${label}</p>`; box.append(w); continue; }
+    if (f.t === "kinfo") {
+      const i = KINFO[v.kanton];
+      if (!i) continue;
+      const q = f.zpo && i.zpo_quelle ? i.zpo_quelle : i.quelle, st = f.zpo ? i.zpo_status : i.status;
+      w.innerHTML = `<p class="hint"><span class="tag"><span class="dot ${STATUS[st] || ""}"></span>${esc(st)}</span> ` +
+        `Feiertagsliste${f.zpo && i.zpo_quelle ? " für ZPO-Fristen" : ""}: ${esc(q)}</p>`;
+      box.append(w); continue;
+    }
+    if (f.t === "check") {
+      w.innerHTML = `<label class="check"><input type="checkbox" id="${id}"${v[f.k] ? " checked" : ""}> ${label}</label>`;
+      w.querySelector("input").onchange = e => { v[f.k] = e.target.checked; render(); };
+    } else if (f.t === "select") {
+      const o = typeof f.o === "function" ? f.o() : f.o;
+      w.innerHTML = `<label for="${id}">${label}</label><select id="${id}" class="ctl">` +
+        Object.entries(o).map(([k, t]) => `<option value="${esc(k)}"${String(v[f.k]) === k ? " selected" : ""}>${esc(t)}</option>`).join("") + "</select>";
+      w.querySelector("select").onchange = e => { v[f.k] = e.target.value; render(); };
+    } else if (f.t === "months") {
+      w.innerHTML = `<span class="lbl">${label}</span><div class="months">` + MONATE.map((m, i) =>
+        `<label class="check"><input type="checkbox" value="${i + 1}"${v[f.k].includes(i + 1) ? " checked" : ""}> ${m}</label>`).join("") + "</div>";
+      w.querySelectorAll("input").forEach(c => c.onchange = () => {
+        v[f.k] = [...w.querySelectorAll("input:checked")].map(x => +x.value);
+      });
+    } else if (f.t === "periods" || f.t === "period1") {
+      const list = f.t === "period1" ? [v[f.k]] : v[f.k];
+      w.innerHTML = `<span class="lbl">${label}</span><div class="periods"></div>`;
+      const pl = w.querySelector(".periods");
+      list.forEach((p, i) => {
+        const r = document.createElement("div");
+        r.className = "period";
+        r.innerHTML = `<input type="date" class="ctl" aria-label="von" value="${esc(p.von)}"><input type="date" class="ctl" aria-label="bis" value="${esc(p.bis)}">` +
+          (f.t === "periods" ? `<button type="button" class="btn btn--quiet" aria-label="Zeitraum entfernen">Entfernen</button>` : "<span></span>");
+        const [a, b] = r.querySelectorAll("input");
+        a.onchange = () => p.von = a.value; b.onchange = () => p.bis = b.value;
+        const x = r.querySelector("button"); if (x) x.onclick = () => { list.splice(i, 1); render(); };
+        pl.append(r);
+      });
+      if (f.t === "periods") {
+        const add = document.createElement("button");
+        add.type = "button"; add.className = "btn btn--quiet"; add.style.justifySelf = "start";
+        add.textContent = "Zeitraum hinzufügen";
+        add.onclick = () => { list.push({ von: "", bis: "" }); render(); };
+        pl.append(add);
+        if (f.openEnd) pl.insertAdjacentHTML("beforeend", `<span class="sub">Von – bis; «bis» leer = noch andauernd</span>`);
+      }
+    } else {
+      const typ = f.t === "number" ? "number" : "date";
+      w.innerHTML = `<label for="${id}">${label}</label><input id="${id}" class="ctl" type="${typ}"` +
+        (f.min !== undefined ? ` min="${f.min}"` : "") + (f.max !== undefined ? ` max="${f.max}"` : "") +
+        ` value="${esc(v[f.k])}">`;
+      w.querySelector("input").oninput = e => { v[f.k] = e.target.value; };
+    }
+    box.append(w);
+  }
+}
+
+function payload(art) {
+  const v = values(art), out = { art };
+  for (const f of FORMS[art]) {
+    if (f.local || f.t === "title" || f.t === "kinfo" || (f.when && !f.when(v))) continue;
+    let x = v[f.k];
+    if (f.t === "number") { if (x === "" || x === null) { if (f.optional) continue; } else x = Number(x); }
+    if (f.t === "date" && !x) x = null;
+    if (f.num) x = Number(x);
+    if (f.t === "periods") x = x.filter(p => p.von).map(p => ({ von: p.von, bis: p.bis || null }));
+    if (f.t === "period1") { if (!x.von) continue; x = { von: x.von, bis: x.bis || null }; }
+    out[f.k] = x;
+  }
+  if (art === "miete" && v._orts === "ja" && !out.termine) out.termine = [];
+  return out;
+}
+
+const NOTE = { unklar: ["yellow", "unklar"], achtung: ["red", "Achtung"], info: ["", "Hinweis"] };
+
+function show(r) {
+  const order = { unklar: 0, achtung: 1, info: 2 };
+  const notes = [...r.hinweise].sort((a, b) => order[a.art] - order[b.art]);
+  const nU = notes.filter(n => n.art === "unklar").length;
+  $("#result").innerHTML = `
+    <div class="verdict" id="verdict">
+      <span class="verdict__label">${esc(r.ende_label)}</span>
+      <span class="verdict__date">${r.ende ? esc(fmt(r.ende)) : "–"}</span>
+      <span class="verdict__title">${esc(r.titel)}${nU ? ` · <span class="tag"><span class="dot yellow"></span>${nU} ${nU > 1 ? "unklare Punkte" : "unklarer Punkt"}</span>` : ""}</span>
+    </div>
+    <div>
+      <div class="head"><b>Rechenschritte</b><span>${r.schritte.length} Schritte</span></div>
+      <ol class="steps">${r.schritte.map(s => `<li><span class="steps__date">${s.datum ? esc(fmt(s.datum)) : ""}</span>
+        <span class="steps__text">${esc(s.text)}<span class="steps__law">${esc(s.grundlage)}</span></span></li>`).join("")}</ol>
+    </div>
+    <div>
+      <div class="head"><b>Hinweise</b><span>${notes.length}</span></div>
+      <ul class="notes">${notes.map(n => `<li><span class="tag"><span class="dot ${NOTE[n.art][0]}"></span>${NOTE[n.art][1]}</span>
+        <span>${esc(n.text)}${n.grundlage ? `<span class="steps__law">${esc(n.grundlage)}</span>` : ""}</span></li>`).join("")}</ul>
+    </div>
+    <div class="export">
+      <button type="button" class="btn" id="copy">Als Text kopieren</button>
+      <span class="hint" id="copied" aria-live="polite"></span>
+    </div>`;
+  $("#copy").onclick = () => kopieren(r.text || "");
+}
+
+async function kopieren(text) {
+  const done = ok => { $("#copied").textContent = ok ? "Kopiert: jeder Schritt mit Rechtsgrundlage." : "Kopieren nicht möglich."; };
+  try { await navigator.clipboard.writeText(text); return done(true); } catch (e) { /* Rückfall unten */ }
+  const t = document.createElement("textarea");
+  t.value = text; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
+  document.body.append(t); t.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+  t.remove(); done(ok);
+}
+
+function error(msg) { $("#result").innerHTML = `<p class="notice">${esc(msg)}</p>`; }
+
+function detailText(d) {
+  if (typeof d === "string") return d;
+  if (Array.isArray(d)) return "Eingabe unvollständig oder ungültig: " + d.map(x => {
+    const feld = (x.loc || []).filter(p => typeof p === "string" && !["body", "eingabe"].includes(p) && !FORMS[p]).join(" ");
+    return feld ? `${feld}` : (x.msg || "");
+  }).filter(Boolean).join(", ");
+  return "Unbekannter Fehler.";
+}
+
+$("#form").onsubmit = async ev => {
+  ev.preventDefault();
+  const art = $("#art").value;
+  try {
+    const res = await fetch("/api/berechnen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eingabe: payload(art) }) });
+    const j = await res.json();
+    if (!res.ok) return error(detailText(j.detail));
+    show(j);
+  } catch (e) { error("Server nicht erreichbar."); }
+};
+$("#art").onchange = () => { render(); $("#result").innerHTML = `<p class="empty">Noch keine Berechnung.</p>`; };
+
+fetch("/api/meta").then(r => r.json()).then(m => {
+  KANTONE = m.kantone; KINFO = m.kantone_info || {}; render();
+  $("#stand").textContent = "Rechtsstand: " + Object.entries(m.stand).map(([k, v]) => `${k} ${v}`).join(" · ");
+}).catch(() => {});
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+[package]
+name = "fristen-rechner"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+license = "MIT"
+publish = false
+
+[dependencies]
+http-body-util = "=0.1.5"
+hyper = { version = "=1.13.1", features = ["http1", "server"] }
+hyper-util = { version = "=0.1.22", features = ["tokio"] }
+# Derselbe Datumsleser wie in pydantic-core 2.50.5: Datumsangaben werden gleich angenommen und abgelehnt.
+speedate = "=0.18.0"
+# Nur für die Fehlertexte von speedate (get_documentation), dieselbe Version wie dort.
+strum = "=0.28.0"
+tokio = { version = "=1.55.1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "signal", "fs"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+strip = true
